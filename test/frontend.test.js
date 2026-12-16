@@ -15,8 +15,11 @@ test('champion availability includes earlier picks from both teams but not earli
   assert.equal(championStatus(series, 'Zed'), 'available');
 });
 
-test('series summary tracks team locks and available role options across both teams', () => {
-  const series = { teams: ['Blue', 'Red'], games: [
+test('series summary uses each team pool and excludes locks, current picks and bans', () => {
+  const series = { teams: ['Blue', 'Red'], pools: {
+    Blue: { Mid: ['Ahri', 'Lux', 'Zed', 'Garen', 'Ashe'], Support: ['Lux'] },
+    Red: { Mid: ['Jinx', 'Zed'], Support: ['Ashe'] },
+  }, games: [
     { picks: [{ team: 'Blue', champion: ' Ahri ' }, { team: 'Red', champion: 'Jinx' }], bans: [{ team: 'Blue', champion: 'Lux' }] },
     { picks: [{ team: 'Red', champion: 'Garen' }], bans: [{ team: 'Blue', champion: 'Ashe' }] },
   ] };
@@ -28,25 +31,24 @@ test('series summary tracks team locks and available role options across both te
   ];
   const summary = seriesSummary(series, champions);
   assert.deepEqual(summary.teams.map((team) => team.locked), [['Ahri'], ['Jinx']]);
-  assert.deepEqual(summary.available.Mid, ['Lux', 'Zed']);
-  assert.deepEqual(summary.available.Support, ['Lux']);
-  assert.deepEqual(summary.available.Top, []);
-  assert.deepEqual(summary.unclassified, ['Unknown']);
-  assert.equal(summary.rolesLoaded, true);
+  assert.deepEqual(summary.teams[0].available.Mid, ['Lux', 'Zed']);
+  assert.deepEqual(summary.teams[0].available.Support, ['Lux']);
+  assert.deepEqual(summary.teams[1].available.Mid, ['Zed']);
+  assert.deepEqual(summary.teams[1].available.Support, []);
 });
 
 test('series summary has no locks in the first game and handles empty games', () => {
   const champions = [{ name: 'Ahri', roles: ['Mid'] }];
   for (const games of [[], [{ picks: [{ team: 'Blue', champion: 'Ahri' }], bans: [] }]]) {
-    const summary = seriesSummary({ teams: ['Blue', 'Red'], games }, champions);
+    const summary = seriesSummary({ teams: ['Blue', 'Red'], pools: { Blue: { Mid: ['Ahri'] } }, games }, champions);
     assert.deepEqual(summary.teams.map((team) => team.locked), [[], []]);
-    assert.deepEqual(summary.available.Mid, games.length ? [] : ['Ahri']);
+    assert.deepEqual(summary.teams[0].available.Mid, games.length ? [] : ['Ahri']);
   }
 });
 
-test('missing role data is distinguished from an empty role pool', () => {
+test('legacy series without pools has empty team pools', () => {
   const summary = seriesSummary({ teams: ['Blue', 'Red'], games: [] }, [{ name: 'Ahri' }]);
-  assert.equal(summary.rolesLoaded, false);
+  assert.deepEqual(summary.teams[0].available.Mid, []);
 });
 
 test('low-options warning threshold includes zero, one and two champions', () => {
@@ -114,6 +116,7 @@ test('viewer loads a token without an id and disables mutation controls', async 
   assert.equal(elements.get('#next-game').hidden, true);
   assert.equal(elements.get('#board').children[0].children[2].children[0].disabled, true);
   assert.equal(elements.get('#champions').children[0].disabled, true);
+  assert.equal(elements.get('#pool-editor').hidden, true);
   await elements.get('#next-game').listeners.click();
   assert.equal(requests.length, 2);
 });
@@ -174,4 +177,22 @@ test('demo button loads and remembers a new editable series', async () => {
   assert.equal(storage.get('editingSeriesId'), 'demo-id');
   assert.equal(elements.get('#draft').hidden, false);
   assert.equal(elements.get('#share-link').value, 'https://example.test/view/demo-token');
+});
+
+test('pool editor saves selected champions for the chosen team and role', async () => {
+  const draft = { ...sharedSeries, id: 'id', shareToken: 'token', pools: {} };
+  const { elements, requests } = browser('/', (url, options) => {
+    if (url === '/champions') return { data: [{ name: 'Ahri' }, { name: 'Lux' }] };
+    if (options?.method === 'PUT') return { data: { ...draft, pools: { Blue: { Top: ['Ahri'] } } } };
+    return { data: draft };
+  });
+  await settle();
+  await elements.get('#series-form').listeners.submit({ preventDefault() {}, currentTarget: {} });
+  const checkbox = elements.get('#pool-options').children[0].children[0];
+  checkbox.checked = true;
+  await checkbox.listeners.change();
+  const saved = requests.find(({ options }) => options?.method === 'PUT');
+  assert.equal(saved.url, '/series/id/pools');
+  assert.deepEqual(JSON.parse(saved.options.body), { team: 'Blue', role: 'Top', champions: ['Ahri'] });
+  assert.equal(elements.get('#pool-options').children[0].children[0].checked, true);
 });

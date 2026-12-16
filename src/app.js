@@ -32,6 +32,11 @@ app.post('/demo', (req, res) => {
       game[type].forEach((names, side) => names.forEach((name) => draft.addAction(number, type, draft.teams[side], name)));
     }
   }
+  const pools = [
+    { Top: ['Aatrox', 'Gnar', 'Rumble', 'Jax'], Jungle: ['Sejuani', 'Jarvan IV', 'Vi', 'Lee Sin'], Mid: ['Ahri', 'Syndra', 'Azir', 'Viktor'], Bot: ['Jinx', "Kai'Sa", 'Varus', 'Ezreal'], Support: ['Thresh', 'Nautilus', 'Leona', 'Lulu'] },
+    { Top: ['Renekton', 'Ornn', 'Poppy', 'K\'Sante'], Jungle: ['Vi', 'Maokai', 'Sejuani', 'Viego'], Mid: ['Orianna', 'Azir', 'Ahri', 'Taliyah'], Bot: ['Xayah', 'Varus', 'Jinx', 'Aphelios'], Support: ['Rakan', 'Leona', 'Thresh', 'Braum'] },
+  ];
+  pools.forEach((pool, side) => Object.entries(pool).forEach(([role, names]) => draft.setPool(draft.teams[side], role, names)));
   series.save(draft);
   res.status(201).json(draft);
 });
@@ -54,6 +59,16 @@ app.use('/series/:id', (req, res, next) => {
 });
 
 app.get('/series/:id', (req, res) => res.json(req.series));
+
+app.put('/series/:id/pools', (req, res) => {
+  try {
+    req.series.setPool(req.body?.team, req.body?.role, req.body?.champions);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  series.save(req.series);
+  res.json(req.series);
+});
 
 app.post('/series/:id/games', (req, res) => {
   let game;

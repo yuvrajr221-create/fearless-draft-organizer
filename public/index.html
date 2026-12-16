@@ -32,15 +32,26 @@
       </section>
       <section class="summary-section panel" aria-labelledby="summary-title">
         <div class="section-heading"><div><h2 id="summary-title">Series summary</h2></div></div>
-        <p class="hint">Earlier picks are locked for both teams. Available options exclude current picks and bans.</p>
+        <p class="hint">Remaining options come from each team's selected pool, excluding earlier picks and current picks and bans.</p>
         <div id="summary" class="summary-grid"></div>
-        <p id="unclassified" class="hint"></p>
+      </section>
+      <section id="pool-editor" class="summary-section panel" aria-labelledby="pool-editor-title">
+        <div class="section-heading"><div><h2 id="pool-editor-title">Team champion pools</h2></div></div>
+        <p class="hint">Select comfortable champions for each team and role. Changes are saved automatically.</p>
+        <div class="pool-selectors"><label>Team <select id="pool-team"></select></label><label>Role <select id="pool-role"></select></label></div>
+        <div id="pool-options" class="pool-options"></div>
       </section>
       <section class="pool-section">
         <div class="section-heading pool-heading"><div><span class="step">03</span><h2>Champion pool</h2><span id="champion-count" class="hint"></span></div><label class="search"><span>⌕</span><span class="sr-only">Search champions</span><input id="search" type="search" placeholder="Search champions..."></label></div>
         <div class="pool-toolbar"><p id="draft-instructions">Select a slot above, then choose a champion.</p><div class="legend"><span><i class="available-dot"></i> Available</span><span><i class="locked-dot"></i> Fearless locked</span><span><i class="used-dot"></i> In this draft</span></div></div>
         <div id="champions" class="champion-grid"></div><p id="empty" class="empty" hidden>No champions found.</p>
       </section>
+      <dialog id="picker" class="picker" aria-labelledby="picker-title">
+        <div class="picker-header"><h2 id="picker-title">Choose a champion</h2><button id="picker-close" type="button" aria-label="Close champion picker">✕</button></div>
+        <label class="search"><span>⌕</span><span class="sr-only">Search champions</span><input id="picker-search" type="search" placeholder="Search champions..."></label>
+        <p id="picker-message" class="message" role="status" aria-live="polite"></p>
+        <div id="picker-champions" class="champion-grid"></div><p id="picker-empty" class="empty" hidden>No champions found.</p>
+      </dialog>
     </div>
     <div id="welcome" class="welcome"><span>✦</span><h2>Your draft starts here</h2><p>Create a series above to open your draft board and champion pool.</p></div>
     <p id="message" class="message" role="status" aria-live="polite"></p>

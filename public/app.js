@@ -12,20 +12,13 @@ function championStatus(series, name) {
 const ROLES = ['Top', 'Jungle', 'Mid', 'Bot', 'Support'];
 const lowOptions = (options) => options.length <= 2;
 
-function seriesSummary(series, champions) {
+function seriesSummary(series) {
   const teams = series.teams.map((team) => ({
     name: team,
     locked: series.games.slice(0, -1).flatMap((game) => game.picks.filter((pick) => pick.team === team).map((pick) => pick.champion.trim())),
+    available: Object.fromEntries(ROLES.map((role) => [role, ((series.pools || {})[team]?.[role] || []).filter((name) => championStatus(series, name) === 'available')])),
   }));
-  const available = Object.fromEntries(ROLES.map((role) => [role, []]));
-  const unclassified = [];
-  champions.forEach((champion) => {
-    if (championStatus(series, champion.name) !== 'available') return;
-    const roles = (champion.roles || []).filter((role) => ROLES.includes(role));
-    if (!roles.length) unclassified.push(champion.name);
-    roles.forEach((role) => available[role].push(champion.name));
-  });
-  return { teams, available, unclassified, rolesLoaded: champions.some((champion) => Array.isArray(champion.roles)) };
+  return { teams };
 }
 
 if (typeof module !== 'undefined') module.exports = { championStatus, seriesSummary, lowOptions };
@@ -36,6 +29,11 @@ if (typeof document !== 'undefined') {
   let selected = null;
   let busy = false;
   let champions = CHAMPIONS.map((name) => ({ name, icon: null }));
+  let poolTeam = 0;
+  let poolRole = 'Top';
+  let pickerTarget = null;
+  let pickerSlot = null;
+  const mobile = window.matchMedia('(max-width: 700px)');
   const viewMatch = window.location.pathname.match(/^\/view\/([^/]+)\/?$/);
   const readOnly = Boolean(viewMatch);
 
@@ -63,7 +61,17 @@ if (typeof document !== 'undefined') {
     return request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   }
 
-  function showError(error) { $('#message').textContent = error ? error.message : ''; }
+  function showError(error) { $('#message').textContent = $('#picker-message').textContent = error ? error.message : ''; }
+
+  function closePicker() {
+    if (!$('#picker').open) return;
+    $('#picker').close();
+    selected = null;
+    render();
+    if (pickerSlot && !pickerSlot.disabled) pickerSlot.focus();
+    pickerTarget = null;
+    pickerSlot = null;
+  }
 
   function renderBoard() {
     const game = series.games[series.games.length - 1];
@@ -101,7 +109,19 @@ if (typeof document !== 'undefined') {
           button.textContent = action ? action.champion : `+ ${type === 'picks' ? 'PICK' : 'BAN'} ${index + 1}`;
           button.setAttribute('aria-label', `${team} ${type === 'picks' ? 'pick' : 'ban'} ${index + 1}: ${action ? action.champion : 'empty'}`);
           button.disabled = readOnly || !game || Boolean(action) || index !== actions.length || busy;
-          button.addEventListener('click', () => { selected = { team, type, index }; showError(null); render(); });
+          if (pickerTarget && pickerTarget.team === team && pickerTarget.type === type && pickerTarget.index === index) pickerSlot = button;
+          button.addEventListener('click', () => {
+            if (button.disabled) return;
+            selected = { team, type, index };
+            showError(null);
+            if (mobile.matches) {
+              pickerTarget = selected;
+              $('#picker-search').value = '';
+              render();
+              $('#picker').showModal();
+              $('#picker-search').focus();
+            } else render();
+          });
           slots.append(button);
         }
         side.append(label, slots);
@@ -110,13 +130,13 @@ if (typeof document !== 'undefined') {
     });
   }
 
-  function renderChampions() {
-    const grid = $('#champions');
-    const query = $('#search').value.trim().toLowerCase();
+  function renderChampions(gridSelector = '#champions', searchSelector = '#search', emptySelector = '#empty') {
+    const grid = $(gridSelector);
+    const query = $(searchSelector).value.trim().toLowerCase();
     const matches = champions.filter((champion) => champion.name.toLowerCase().includes(query));
     grid.replaceChildren();
     $('#champion-count').textContent = `${champions.length} CHAMPIONS`;
-    $('#empty').hidden = matches.length > 0;
+    $(emptySelector).hidden = matches.length > 0;
     matches.forEach(({ name, icon }) => {
       const status = championStatus(series, name);
       const button = document.createElement('button');
@@ -145,7 +165,7 @@ if (typeof document !== 'undefined') {
   }
 
   function renderSummary() {
-    const summary = seriesSummary(series, champions);
+    const summary = seriesSummary(series);
     const container = $('#summary');
     container.replaceChildren();
     summary.teams.forEach((team, index) => {
@@ -156,15 +176,8 @@ if (typeof document !== 'undefined') {
       const locked = document.createElement('p');
       locked.textContent = `Locked picks: ${team.locked.length ? team.locked.join(', ') : 'None'}`;
       card.append(title, locked);
-      if (!summary.rolesLoaded) {
-        const notice = document.createElement('p');
-        notice.textContent = 'Role data unavailable.';
-        card.append(notice);
-        container.append(card);
-        return;
-      }
       ROLES.forEach((role) => {
-        const options = summary.available[role];
+        const options = team.available[role];
         const row = document.createElement('div');
         row.className = 'summary-role';
         const heading = document.createElement('strong');
@@ -173,7 +186,7 @@ if (typeof document !== 'undefined') {
         if (lowOptions(options)) {
           const warning = document.createElement('span');
           warning.className = 'role-warning';
-          warning.textContent = '⚠ Low options';
+          warning.textContent = '⚠ Low pool: 2 or fewer remain';
           row.append(warning);
         }
         const names = document.createElement('p');
@@ -183,10 +196,64 @@ if (typeof document !== 'undefined') {
       });
       container.append(card);
     });
-    $('#unclassified').textContent = summary.rolesLoaded && summary.unclassified.length ? `Available champions without role data: ${summary.unclassified.join(', ')}` : '';
   }
 
-  function render() { renderBoard(); renderChampions(); renderSummary(); }
+  function renderPoolEditor() {
+    const editor = $('#pool-editor');
+    editor.hidden = readOnly;
+    if (readOnly) return;
+    const teamSelect = $('#pool-team');
+    const roleSelect = $('#pool-role');
+    teamSelect.replaceChildren();
+    roleSelect.replaceChildren();
+    series.teams.forEach((team, index) => {
+      const option = document.createElement('option');
+      option.value = String(index); option.textContent = team;
+      teamSelect.append(option);
+    });
+    ROLES.forEach((role) => {
+      const option = document.createElement('option');
+      option.value = role; option.textContent = role;
+      roleSelect.append(option);
+    });
+    teamSelect.value = String(poolTeam);
+    roleSelect.value = poolRole;
+    teamSelect.disabled = busy;
+    roleSelect.disabled = busy;
+    const team = series.teams[poolTeam];
+    const role = poolRole;
+    const pool = (series.pools || {})[team]?.[role] || [];
+    const list = $('#pool-options');
+    list.replaceChildren();
+    champions.forEach(({ name }) => {
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = pool.some((entry) => entry.toLowerCase() === name.toLowerCase());
+      checkbox.disabled = busy;
+      checkbox.addEventListener('change', async () => {
+        if (readOnly || busy) return;
+        const updated = pool.filter((entry) => entry.toLowerCase() !== name.toLowerCase());
+        if (checkbox.checked) updated.push(name);
+        busy = true;
+        render();
+        try {
+          series = await request(`/series/${series.id}/pools`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team, role, champions: updated }) });
+          showError(null);
+        } catch (error) { showError(error); }
+        finally { busy = false; render(); }
+      });
+      const text = document.createElement('span');
+      text.textContent = name;
+      label.append(checkbox, text);
+      list.append(label);
+    });
+  }
+
+  $('#pool-team').addEventListener('change', (event) => { poolTeam = Number(event.target.value); renderPoolEditor(); });
+  $('#pool-role').addEventListener('change', (event) => { poolRole = event.target.value; renderPoolEditor(); });
+
+  function render() { renderBoard(); renderChampions(); if (pickerTarget) renderChampions('#picker-champions', '#picker-search', '#picker-empty'); renderSummary(); renderPoolEditor(); }
 
   function showEditableSeries() {
     $('#share-link').value = `${window.location.origin}/view/${encodeURIComponent(series.shareToken)}`;
@@ -211,6 +278,7 @@ if (typeof document !== 'undefined') {
       series = await request(`/series/${series.id}`);
       selected = null;
       showError(null);
+      if ($('#picker').open) closePicker();
     } catch (error) { showError(error); }
     finally { busy = false; render(); }
   }
@@ -260,6 +328,11 @@ if (typeof document !== 'undefined') {
     finally { busy = false; render(); }
   });
   $('#search').addEventListener('input', () => { if (series) renderChampions(); });
+  $('#picker-search').addEventListener('input', () => { if (series) renderChampions('#picker-champions', '#picker-search', '#picker-empty'); });
+  $('#picker-close').addEventListener('click', closePicker);
+  $('#picker').addEventListener('cancel', (event) => { event.preventDefault(); closePicker(); });
+  $('#picker').addEventListener('click', (event) => { if (event.target === $('#picker')) closePicker(); });
+  mobile.addEventListener('change', () => { if (!mobile.matches) closePicker(); });
   $('#share-link').addEventListener('click', (event) => event.currentTarget.select());
   if (readOnly) {
     request(`/shared/${viewMatch[1]}`).then((data) => {

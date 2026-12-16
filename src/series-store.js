@@ -3,7 +3,9 @@ const { randomUUID } = require('node:crypto');
 const Series = require('./series');
 
 function restore(data) {
-  return Object.assign(Object.create(Series.prototype), data);
+  const draft = Object.assign(Object.create(Series.prototype), data);
+  if (!draft.pools) draft.pools = Series.emptyPools(draft.teams);
+  return draft;
 }
 
 class SeriesStore {

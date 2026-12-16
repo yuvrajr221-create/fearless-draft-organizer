@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const roles = ['Top', 'Jungle', 'Mid', 'Bot', 'Support'];
 
 class Series {
   constructor(teams, bestOf) {
@@ -15,6 +16,24 @@ class Series {
     this.teams = teams.map((team) => team.trim());
     this.bestOf = bestOf;
     this.games = [];
+    this.pools = Series.emptyPools(this.teams);
+  }
+
+  static emptyPools(teams) {
+    return Object.fromEntries(teams.map((team) => [team, Object.fromEntries(roles.map((role) => [role, []]))]));
+  }
+
+  setPool(team, role, champions) {
+    if (!this.teams.includes(team)) throw new Error('team must be a team in the series');
+    if (!roles.includes(role)) throw new Error('invalid role');
+    if (!Array.isArray(champions) || champions.some((champion) => typeof champion !== 'string' || !champion.trim())) {
+      throw new Error('champions must be an array of non-empty strings');
+    }
+    const names = champions.map((champion) => champion.trim());
+    if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
+      throw new Error('champions must be distinct');
+    }
+    this.pools[team][role] = names;
   }
 
   addGame() {
