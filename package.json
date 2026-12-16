@@ -1,0 +1,17 @@
+{
+  "name": "fearless-draft-organizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Hard Fearless draft organizer for League of Legends",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
