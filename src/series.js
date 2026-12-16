@@ -11,6 +11,7 @@ class Series {
       throw new Error('bestOf must be a positive odd integer');
     }
     this.id = randomUUID();
+    this.shareToken = randomUUID();
     this.teams = teams.map((team) => team.trim());
     this.bestOf = bestOf;
     this.games = [];

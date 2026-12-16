@@ -1,23 +1,50 @@
 const express = require('express');
+const path = require('node:path');
 const Series = require('./series');
+const champions = require('./champions');
+const SeriesStore = require('./series-store');
 
+function createApp({ storagePath = process.env.SERIES_FILE || path.join(__dirname, '../series-data.json') } = {}) {
 const app = express();
-const series = new Map();
+const series = new SeriesStore(storagePath);
 
 app.use(express.json());
+app.use(express.static(path.join(__dirname, '../public')));
+app.get('/view/:id', (req, res) => res.sendFile(path.join(__dirname, '../public/index.html')));
 
-app.get('/', (req, res) => {
-  res.json({ name: 'Fearless Draft Organizer' });
+app.get('/champions', (req, res) => res.json(champions.get()));
+app.get('/shared/:token', (req, res) => {
+  const draft = series.getShared(req.params.token);
+  if (!draft) return res.status(404).json({ error: 'series not found' });
+  res.json(draft);
+});
+
+app.post('/demo', (req, res) => {
+  const draft = new Series(['Cloud9', 'Team Liquid'], 5);
+  const games = [
+    { picks: [['Aatrox', 'Sejuani', 'Ahri', 'Jinx', 'Thresh'], ['Renekton', 'Vi', 'Orianna', 'Xayah', 'Rakan']], bans: [['Maokai', 'Syndra', 'Kalista', 'Rumble', 'Nautilus'], ['Poppy', 'Azir', 'Varus', 'Gnar', 'Leona']] },
+    { picks: [['Gnar', 'Jarvan IV', 'Syndra', 'Kai\'Sa', 'Nautilus'], ['Ornn', 'Maokai', 'Azir', 'Varus', 'Leona']], bans: [['Poppy', 'Taliyah', 'Kalista', 'Rumble', 'Alistar'], ['Vi', 'Caitlyn', 'Ashe', 'Renata Glasc', 'Braum']] },
+    { picks: [['Rumble'], ['Poppy']], bans: [['Taliyah'], ['Caitlyn']] },
+  ];
+  for (const game of games) {
+    const { number } = draft.addGame();
+    for (const type of ['bans', 'picks']) {
+      game[type].forEach((names, side) => names.forEach((name) => draft.addAction(number, type, draft.teams[side], name)));
+    }
+  }
+  series.save(draft);
+  res.status(201).json(draft);
 });
 
 app.post('/series', (req, res) => {
+  let draft;
   try {
-    const draft = new Series(req.body?.teams, req.body?.bestOf);
-    series.set(draft.id, draft);
-    res.status(201).json(draft);
+    draft = new Series(req.body?.teams, req.body?.bestOf);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return res.status(400).json({ error: error.message });
   }
+  series.save(draft);
+  res.status(201).json(draft);
 });
 
 app.use('/series/:id', (req, res, next) => {
@@ -29,11 +56,14 @@ app.use('/series/:id', (req, res, next) => {
 app.get('/series/:id', (req, res) => res.json(req.series));
 
 app.post('/series/:id/games', (req, res) => {
+  let game;
   try {
-    res.status(201).json(req.series.addGame());
+    game = req.series.addGame();
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return res.status(400).json({ error: error.message });
   }
+  series.save(req.series);
+  res.status(201).json(game);
 });
 
 app.post('/series/:id/games/:number/:type(picks|bans)', (req, res) => {
@@ -41,12 +71,14 @@ app.post('/series/:id/games/:number/:type(picks|bans)', (req, res) => {
   if (!Number.isSafeInteger(number) || number < 1 || !req.series.games[number - 1]) {
     return res.status(404).json({ error: 'game not found' });
   }
+  let action;
   try {
-    const action = req.series.addAction(number, req.params.type, req.body?.team, req.body?.champion);
-    res.status(201).json(action);
+    action = req.series.addAction(number, req.params.type, req.body?.team, req.body?.champion);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return res.status(400).json({ error: error.message });
   }
+  series.save(req.series);
+  res.status(201).json(action);
 });
 
 app.use((error, req, res, next) => {
@@ -56,4 +88,8 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: 'internal server error' });
 });
 
-module.exports = app;
+return app;
+}
+
+module.exports = createApp();
+module.exports.createApp = createApp;

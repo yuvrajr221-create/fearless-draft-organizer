@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131c">
+  <title>Fearless Draft Organizer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div>FEARLESS <span>DRAFT</span><small>THE COACH'S DRAFT ROOM</small></div></div><span class="top-label">● &nbsp; HARD FEARLESS MODE</span></header>
+  <main>
+    <section class="intro"><div><div class="eyebrow">YOUR DRAFT ROOM <span> / </span> SERIES SETUP</div><h1>Own the <em>draft.</em></h1><p>Plan your picks. Protect your pool. Win the series.</p></div><div class="intro-note"><strong>HARD FEARLESS</strong><span>Every pick matters, all series long.</span></div></section>
+    <section id="setup" class="setup panel" aria-labelledby="setup-title">
+      <div class="section-heading"><div><span class="step">01</span><h2 id="setup-title">Series setup</h2></div><span class="hint">Set the stage for your match</span></div>
+      <form id="series-form" class="setup-form">
+        <label>BLUE SIDE<input name="blue" placeholder="Blue team name" maxlength="60" required></label>
+        <span class="versus">VS</span>
+        <label>RED SIDE<input name="red" placeholder="Red team name" maxlength="60" required></label>
+        <label class="format">FORMAT<select name="bestOf"><option value="1">Best of 1</option><option value="3" selected>Best of 3</option><option value="5">Best of 5</option><option value="7">Best of 7</option></select></label>
+        <button class="primary" type="submit">Create series <span>→</span></button>
+      </form>
+      <button id="load-demo" class="secondary" type="button">Load demo series</button>
+    </section>
+    <div id="draft" hidden>
+      <div id="share" class="panel share"><label for="share-link">Read-only share link</label><input id="share-link" type="text" readonly></div>
+      <p id="view-label" class="hint" hidden>Read-only series view</p>
+      <section class="board-section">
+        <div class="section-heading board-heading"><div><span class="step">02</span><h2>Draft board</h2><span class="live">● &nbsp; LIVE DRAFT</span></div><div class="game-controls"><span id="game-label"></span><button id="next-game" class="secondary" type="button">Next game →</button></div></div>
+        <div class="board" id="board"></div>
+      </section>
+      <section class="summary-section panel" aria-labelledby="summary-title">
+        <div class="section-heading"><div><h2 id="summary-title">Series summary</h2></div></div>
+        <p class="hint">Earlier picks are locked for both teams. Available options exclude current picks and bans.</p>
+        <div id="summary" class="summary-grid"></div>
+        <p id="unclassified" class="hint"></p>
+      </section>
+      <section class="pool-section">
+        <div class="section-heading pool-heading"><div><span class="step">03</span><h2>Champion pool</h2><span id="champion-count" class="hint"></span></div><label class="search"><span>⌕</span><span class="sr-only">Search champions</span><input id="search" type="search" placeholder="Search champions..."></label></div>
+        <div class="pool-toolbar"><p id="draft-instructions">Select a slot above, then choose a champion.</p><div class="legend"><span><i class="available-dot"></i> Available</span><span><i class="locked-dot"></i> Fearless locked</span><span><i class="used-dot"></i> In this draft</span></div></div>
+        <div id="champions" class="champion-grid"></div><p id="empty" class="empty" hidden>No champions found.</p>
+      </section>
+    </div>
+    <div id="welcome" class="welcome"><span>✦</span><h2>Your draft starts here</h2><p>Create a series above to open your draft board and champion pool.</p></div>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </main>
+  <footer>FEARLESS DRAFT <span>•</span> BUILT FOR THE BIG PICTURE <span class="footer-right">PICK WITH PURPOSE.</span></footer>
+</body>
+</html>

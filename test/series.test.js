@@ -1,8 +1,14 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const app = require('../src/app');
+const fs = require('node:fs');
+const os = require('node:os');
+const nodePath = require('node:path');
+const { createApp } = require('../src/app');
 
 test('series API records games and enforces Hard Fearless for both teams', async (t) => {
+  const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'draft-api-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const app = createApp({ storagePath: nodePath.join(dir, 'series.json') });
   const server = app.listen(0);
   t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -43,6 +49,9 @@ test('series API records games and enforces Hard Fearless for both teams', async
 });
 
 test('malformed JSON receives a JSON error', async (t) => {
+  const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'draft-api-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const app = createApp({ storagePath: nodePath.join(dir, 'series.json') });
   const server = app.listen(0);
   t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
   const response = await fetch(`http://127.0.0.1:${server.address().port}/series`, {
@@ -50,4 +59,29 @@ test('malformed JSON receives a JSON error', async (t) => {
   });
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: 'invalid JSON' });
+});
+
+test('demo creates a persisted, shareable best-of-five with valid fearless drafts', async (t) => {
+  const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'draft-demo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = nodePath.join(dir, 'series.json');
+  const server = createApp({ storagePath: file }).listen(0);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const response = await fetch(base + '/demo', { method: 'POST' });
+  assert.equal(response.status, 201);
+  const demo = await response.json();
+  assert.equal(demo.bestOf, 5);
+  assert.deepEqual(demo.games.map((game) => game.picks.length), [10, 10, 2]);
+  assert.deepEqual(demo.games.map((game) => game.bans.length), [10, 10, 2]);
+  const reopened = createApp({ storagePath: file }).listen(0);
+  t.after(() => new Promise((resolve) => reopened.close(resolve)));
+  const restoredBase = `http://127.0.0.1:${reopened.address().port}`;
+  assert.deepEqual(await (await fetch(`${restoredBase}/series/${demo.id}`)).json(), demo);
+  assert.equal((await fetch(`${restoredBase}/shared/${demo.shareToken}`)).status, 200);
+  const locked = await fetch(`${restoredBase}/series/${demo.id}/games/3/picks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ team: demo.teams[1], champion: 'Ahri' }),
+  });
+  assert.equal(locked.status, 400);
 });
