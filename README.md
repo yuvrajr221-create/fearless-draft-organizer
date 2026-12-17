@@ -32,7 +32,21 @@ For persistent storage, use a writable, persistent directory and set `SERIES_FIL
 
 ## Screenshots
 
-To capture the interface, start the app, select **Load demo series**, and take a screenshot of the draft board and champion pool. Resize your browser to a phone width for a mobile view.
+**Series setup** — Configure teams and series settings.
+
+![Series setup](docs/series-setup.jpg)
+
+**Draft board** — Track picks and bans across the series.
+
+![Draft board](docs/draft-board.jpg)
+
+**Hard Fearless locks** — See champions locked by previous games.
+
+![Hard Fearless locks](docs/hard-fearless-locks.jpg)
+
+**Champion picker** — Search and select champions for the draft.
+
+![Champion picker](docs/champion-picker.jpg)
 
 ## JSON API
 
