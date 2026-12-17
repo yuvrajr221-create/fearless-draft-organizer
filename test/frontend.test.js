@@ -85,6 +85,7 @@ function browser(pathname, respond, storage = new Map()) {
     document,
     window: {
       location: { pathname, origin: 'https://example.test' }, confirm: () => true,
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
       localStorage: {
         getItem: (key) => storage.get(key) || null,
         setItem: (key, value) => storage.set(key, value),
