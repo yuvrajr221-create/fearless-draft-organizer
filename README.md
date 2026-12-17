@@ -24,6 +24,12 @@ Use **Team champion pools** to select each team's comfortable champions for each
 
 On startup the server loads the latest champion list and icon URLs from Riot's Data Dragon and caches it in memory. If Data Dragon is unavailable, it uses a bundled champion list; icons require a connection to Data Dragon.
 
+## Deploy
+
+With Node.js 18 or later, build with `npm install` and start with `npm start`. The server binds to `0.0.0.0` on `PORT` (default `3000`).
+
+For persistent storage, use a writable, persistent directory and set `SERIES_FILE` to a file within it if needed. A missing data file starts an empty store and is created when a series is saved.
+
 ## Screenshots
 
 To capture the interface, start the app, select **Load demo series**, and take a screenshot of the draft board and champion pool. Resize your browser to a phone width for a mobile view.
