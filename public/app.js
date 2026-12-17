@@ -134,6 +134,10 @@ if (typeof document !== 'undefined') {
     const grid = $(gridSelector);
     const query = $(searchSelector).value.trim().toLowerCase();
     const matches = champions.filter((champion) => champion.name.toLowerCase().includes(query));
+    if (gridSelector === '#picker-champions') {
+      const order = { available: 0, used: 1, locked: 2 };
+      matches.sort((a, b) => order[championStatus(series, a.name)] - order[championStatus(series, b.name)]);
+    }
     grid.replaceChildren();
     $('#champion-count').textContent = `${champions.length} CHAMPIONS`;
     $(emptySelector).hidden = matches.length > 0;
@@ -331,7 +335,10 @@ if (typeof document !== 'undefined') {
   $('#picker-search').addEventListener('input', () => { if (series) renderChampions('#picker-champions', '#picker-search', '#picker-empty'); });
   $('#picker-close').addEventListener('click', closePicker);
   $('#picker').addEventListener('cancel', (event) => { event.preventDefault(); closePicker(); });
-  $('#picker').addEventListener('click', (event) => { if (event.target === $('#picker')) closePicker(); });
+  $('#picker').addEventListener('click', (event) => {
+    const rect = $('#picker').getBoundingClientRect();
+    if (event.target === $('#picker') && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) closePicker();
+  });
   mobile.addEventListener('change', () => { if (!mobile.matches) closePicker(); });
   $('#share-link').addEventListener('click', (event) => event.currentTarget.select());
   if (readOnly) {

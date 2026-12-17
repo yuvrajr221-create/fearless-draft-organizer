@@ -58,7 +58,7 @@ test('low-options warning threshold includes zero, one and two champions', () =>
   assert.equal(lowOptions(['A', 'B', 'C']), false);
 });
 
-function browser(pathname, respond, storage = new Map()) {
+function browser(pathname, respond, storage = new Map(), mobile = false) {
   const vm = require('node:vm');
   const fs = require('node:fs');
   const elements = new Map();
@@ -71,6 +71,10 @@ function browser(pathname, respond, storage = new Map()) {
       replaceChildren() { this.children = []; },
       setAttribute() {},
       addEventListener(type, listener) { this.listeners[type] = listener; },
+      showModal() { this.open = true; },
+      close() { this.open = false; },
+      focus() {},
+      getBoundingClientRect() { return { left: 0, right: 400, top: 200, bottom: 800 }; },
       select() {},
     };
   }
@@ -85,7 +89,7 @@ function browser(pathname, respond, storage = new Map()) {
     document,
     window: {
       location: { pathname, origin: 'https://example.test' }, confirm: () => true,
-      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      matchMedia: () => ({ matches: mobile, addEventListener() {} }),
       localStorage: {
         getItem: (key) => storage.get(key) || null,
         setItem: (key, value) => storage.set(key, value),
@@ -196,4 +200,35 @@ test('pool editor saves selected champions for the chosen team and role', async 
   assert.equal(saved.url, '/series/id/pools');
   assert.deepEqual(JSON.parse(saved.options.body), { team: 'Blue', role: 'Top', champions: ['Ahri'] });
   assert.equal(elements.get('#pool-options').children[0].children[0].checked, true);
+});
+
+test('mobile picker orders availability, filters, and closes from controls or backdrop', async () => {
+  const draft = { ...sharedSeries, id: 'id', shareToken: 'token', games: [
+    { number: 1, picks: [{ team: 'Blue', champion: 'Ahri' }], bans: [] },
+    { number: 2, picks: [], bans: [{ team: 'Red', champion: 'Lux' }] },
+  ] };
+  const storage = new Map([['editingSeriesId', 'id']]);
+  const { elements, requests } = browser('/', (url) => ({ data: url === '/champions'
+    ? [{ name: 'Ahri' }, { name: 'Lux' }, { name: 'Zed' }] : draft }), storage, true);
+  await settle();
+  const open = () => elements.get('#board').children[0].children[2].children[0].listeners.click();
+  open();
+  const picker = elements.get('#picker');
+  const grid = elements.get('#picker-champions');
+  assert.equal(picker.open, true);
+  assert.deepEqual(grid.children.map((button) => button.children[0].textContent), ['Zed', 'Lux', 'Ahri']);
+  assert.deepEqual(grid.children.map((button) => button.disabled), [false, true, true]);
+  await grid.children[2].listeners.click();
+  assert.equal(requests.length, 2);
+  elements.get('#picker-search').value = 'ah';
+  elements.get('#picker-search').listeners.input();
+  assert.equal(grid.children.length, 1);
+  assert.equal(grid.children[0].children[0].textContent, 'Ahri');
+  picker.listeners.click({ target: picker, clientX: 10, clientY: 300 });
+  assert.equal(picker.open, true);
+  picker.listeners.click({ target: picker, clientX: 10, clientY: 100 });
+  assert.equal(picker.open, false);
+  open();
+  elements.get('#picker-close').listeners.click();
+  assert.equal(picker.open, false);
 });

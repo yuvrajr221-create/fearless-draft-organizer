@@ -47,10 +47,13 @@
         <div id="champions" class="champion-grid"></div><p id="empty" class="empty" hidden>No champions found.</p>
       </section>
       <dialog id="picker" class="picker" aria-labelledby="picker-title">
-        <div class="picker-header"><h2 id="picker-title">Choose a champion</h2><button id="picker-close" type="button" aria-label="Close champion picker">✕</button></div>
-        <label class="search"><span>⌕</span><span class="sr-only">Search champions</span><input id="picker-search" type="search" placeholder="Search champions..."></label>
-        <p id="picker-message" class="message" role="status" aria-live="polite"></p>
-        <div id="picker-champions" class="champion-grid"></div><p id="picker-empty" class="empty" hidden>No champions found.</p>
+        <div class="picker-header"><div class="picker-heading"><h2 id="picker-title">Choose a champion</h2><button id="picker-close" type="button" aria-label="Close champion picker">✕</button></div>
+          <label class="search"><span>⌕</span><span class="sr-only">Search champions</span><input id="picker-search" type="search" placeholder="Search champions..."></label>
+        </div>
+        <div class="picker-content">
+          <p id="picker-message" class="message" role="status" aria-live="polite"></p>
+          <div id="picker-champions" class="champion-grid"></div><p id="picker-empty" class="empty" hidden>No champions found.</p>
+        </div>
       </dialog>
     </div>
     <div id="welcome" class="welcome"><span>✦</span><h2>Your draft starts here</h2><p>Create a series above to open your draft board and champion pool.</p></div>
