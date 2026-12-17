@@ -1,4 +1,6 @@
 # fearless-draft-organizer
+Built for the Cloud9 x JetBrains Sky's The Limit Hackathon 2026, Category 2 (LoL) Macro Scouting & Draft Management System.
+
 Hard Fearless draft organizer for League of Legends coaches (Cloud9 x JetBrains Hackathon)
 
 ## Hard Fearless rule
@@ -24,11 +26,17 @@ Use **Team champion pools** to select each team's comfortable champions for each
 
 On startup the server loads the latest champion list and icon URLs from Riot's Data Dragon and caches it in memory. If Data Dragon is unavailable, it uses a bundled champion list; icons require a connection to Data Dragon.
 
+## Built with JetBrains Junie
+
+This app was built using the Junie CLI agent. Junie built the Hard Fearless series API, draft board UI, Data Dragon champion loading, team champion pools with low-pool warnings, persistence and share links, the mobile bottom-sheet picker, and the test suite.
+
 ## Deploy
 
 With Node.js 18 or later, build with `npm install` and start with `npm start`. The server binds to `0.0.0.0` on `PORT` (default `3000`).
 
 For persistent storage, use a writable, persistent directory and set `SERIES_FILE` to a file within it if needed. A missing data file starts an empty store and is created when a series is saved.
+
+On free hosting, the local data file and share links may be lost when the server restarts. Use **Load demo series** for demos.
 
 ## Screenshots
 
