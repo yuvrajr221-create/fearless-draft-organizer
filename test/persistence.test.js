@@ -23,15 +23,20 @@ test('series and draft rules survive reopening the JSON store', async (t) => {
   const created = await (await post(`${base}/series`, { teams: ['A', 'B'], bestOf: 3 })).json();
   const route = `/series/${created.id}`;
   assert.equal((await post(base + route + '/games')).status, 201);
+  for (const [i, team] of ['A', 'B', 'A', 'B', 'A', 'B'].entries()) {
+    assert.equal((await post(base + route + '/games/1/bans', { team, champion: i === 1 ? 'Lux' : `Ban ${i}` })).status, 201);
+  }
   assert.equal((await post(base + route + '/games/1/picks', { team: 'A', champion: 'Ahri' })).status, 201);
-  assert.equal((await post(base + route + '/games/1/bans', { team: 'B', champion: 'Lux' })).status, 201);
   assert.equal((await post(base + route + '/games')).status, 201);
   const restarted = start();
   const restored = await (await fetch(restarted + route)).json();
   assert.equal(restored.games.length, 2);
-  assert.deepEqual(restored.games[0].bans, [{ team: 'B', champion: 'Lux' }]);
-  assert.equal((await post(restarted + route + '/games/2/picks', { team: 'B', champion: 'ahri' })).status, 400);
-  assert.equal((await post(restarted + route + '/games/2/picks', { team: 'B', champion: 'Lux' })).status, 201);
+  assert.deepEqual(restored.games[0].bans[1], { team: 'B', champion: 'Lux' });
+  for (const [i, team] of ['A', 'B', 'A', 'B', 'A', 'B'].entries()) {
+    assert.equal((await post(restarted + route + '/games/2/bans', { team, champion: `New ban ${i}` })).status, 201);
+  }
+  assert.equal((await post(restarted + route + '/games/2/picks', { team: 'A', champion: 'ahri' })).status, 400);
+  assert.equal((await post(restarted + route + '/games/2/picks', { team: 'A', champion: 'Lux' })).status, 201);
   const again = start();
   assert.equal((await (await fetch(again + route)).json()).games[1].picks[0].champion, 'Lux');
   assert.equal((await fetch(again + '/view/' + created.shareToken)).status, 200);
@@ -57,4 +62,41 @@ test('storage errors do not acknowledge or retain failed mutations', async (t) =
   t.after(() => fs.rmSync(dir + '-moved', { recursive: true, force: true }));
   assert.equal((await post(`/series/${draft.id}/games`, {})).status, 500);
   assert.deepEqual((await (await fetch(base + `/series/${draft.id}`)).json()).games, []);
+});
+
+test('game results and notes persist, can be corrected, and are shared', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-results-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'series.json');
+  const servers = [];
+  t.after(async () => { for (const server of servers) await new Promise((resolve) => server.close(resolve)); });
+  const start = () => {
+    const server = createApp({ storagePath: file }).listen(0);
+    servers.push(server);
+    return `http://127.0.0.1:${server.address().port}`;
+  };
+  const request = (url, method, body) => fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const base = start();
+  const draft = await (await request(base + '/series', 'POST', { teams: ['A', 'B'], bestOf: 3 })).json();
+  const route = `/series/${draft.id}/games`;
+  await request(base + route, 'POST', {});
+  await request(base + route, 'POST', {});
+  assert.equal((await request(base + route + '/1', 'PATCH', { winner: 'A', notes: 'First\nnotes' })).status, 200);
+  assert.equal((await request(base + route + '/2', 'PATCH', { winner: 'B', notes: '<script>text</script>' })).status, 200);
+  assert.equal((await request(base + route + '/1', 'PATCH', { winner: 'B', notes: 42 })).status, 400);
+  assert.equal((await request(base + route + '/1', 'PATCH', { winner: 'C' })).status, 400);
+  assert.equal((await request(base + route + '/1', 'PATCH', {})).status, 400);
+  assert.equal((await request(base + route + '/3', 'PATCH', { winner: 'A' })).status, 404);
+  const restarted = start();
+  let restored = await (await fetch(restarted + `/series/${draft.id}`)).json();
+  assert.equal(restored.games[0].winner, 'A');
+  assert.equal(restored.games[0].notes, 'First\nnotes');
+  assert.equal(restored.games[1].winner, 'B');
+  const shared = await (await fetch(restarted + '/shared/' + draft.shareToken)).json();
+  assert.deepEqual(shared.games, restored.games);
+  assert.equal((await request(restarted + route + '/1', 'PATCH', { winner: null })).status, 200);
+  restored = await (await fetch(start() + `/series/${draft.id}`)).json();
+  assert.equal(restored.games[0].winner, null);
+  assert.equal(restored.games[0].notes, 'First\nnotes');
+  assert.equal((await request(restarted + `/series/${draft.shareToken}/games/1`, 'PATCH', { winner: 'A' })).status, 404);
 });

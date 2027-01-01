@@ -18,11 +18,16 @@ npm start
 
 The server listens on port 3000 by default; set `PORT` to use a different port. Run `npm test` to check the application.
 
-Open `http://localhost:3000` to create a series and draft. Select an empty blue or red pick/ban slot, then select a champion; on a phone, the slot opens a searchable picker. Start the next game to lock previous picks for both teams. The browser remembers the last edited series. Use the share link to open a read-only view; anyone with the link can see the series.
+Open `http://localhost:3000` to create a series and draft. Select the highlighted active pick/ban slot, then select a champion; on a phone, the slot opens a searchable picker. Each turn has a 30-second timer that can be turned off; expiration does not prevent drafting. The order and timer duration can be configured in `src/draft-config.js`. Start the next game to lock previous picks for both teams. The browser remembers the last edited series. Use the share link to open a read-only view; anyone with the link can see the series.
+
+Use Undo and Redo on the draft board to revise the current game. A new pick or ban after undo clears the redo history; earlier games cannot be changed.
+Older drafts recorded before ordered drafting may not have enough history to undo safely; undo is rejected when their actions conflict with the configured order.
 
 Choose **Load demo series** to create a saved Cloud9 vs Team Liquid best-of-five example. It opens in game three with two completed drafts, locked champions, and room to continue drafting. Loading it creates a separate series; it does not delete your previous series, although the browser will resume the demo instead.
 
-Use **Team champion pools** to select each team's comfortable champions for each role; selections save automatically and are visible in shared views. The series summary shows each team's previous picks and remaining selected champions per role, excluding earlier picks by either team and current picks or bans. A warning appears at two or fewer remaining options. New and existing series start with empty pools until configured; role selections are independent of curated champion role metadata.
+Use **Series results** to record or correct each game's winner and notes. The running score and saved notes are also visible in the read-only share view.
+
+Use **Team champion pools** to select each team's comfortable champions for each role; selections save automatically and are visible in shared views. The series summary shows each team's previous picks and remaining selected champions per role, excluding earlier picks by either team and current picks or bans. A warning appears at two or fewer remaining options. For configured pools, it also estimates one pick per role per game and warns if the available pool is smaller than the maximum number of unstarted games. This snapshot includes temporary current-game bans and does not predict future bans or overlapping role pools. New and existing series start with empty pools until configured; role selections are independent of curated champion role metadata.
 
 On startup the server loads the latest champion list and icon URLs from Riot's Data Dragon and caches it in memory. If Data Dragon is unavailable, it uses a bundled champion list; icons require a connection to Data Dragon.
 
@@ -61,6 +66,7 @@ On free hosting, the local data file and share links may be lost when the server
 Series are saved to `series-data.json` in the project directory and restored on restart. Set `SERIES_FILE` to change the file path; its parent directory must exist and be writable. Back up this file to preserve your data. Use one server process per file. All request and response bodies are JSON.
 
 - `GET /champions` returns the cached list of champion names, lane roles, and icon URLs (or `null` icons when using the fallback).
+- `GET /draft-config` returns the draft order and turn timer duration in seconds; side `0` is blue and side `1` is red.
 
 - `POST /demo` creates and saves a new example series.
 
@@ -70,8 +76,9 @@ Series are saved to `series-data.json` in the project directory and restored on 
 - `GET /shared/:token` returns a read-only series without its editing ID or share token. The view link is `/view/:token`.
 - `POST /series/:id/games` creates the next game, up to `bestOf` games.
 - `POST /series/:id/games/:number/picks` or `/bans` with `{ "team": "Cloud9", "champion": "Ahri" }` records an action in the current game.
+- `POST /series/:id/games/:number/undo` or `/redo` undoes or restores the current game's most recent action and returns the updated series. Redo history persists until replaced by a new action.
 
-Games are numbered from 1. Once a new game is created, earlier games cannot be changed. Champion comparisons ignore case and surrounding whitespace. A champion cannot be picked or banned twice in the same game; picks in earlier games cannot be picked by either team in later games, but earlier bans do not carry over. Invalid requests return a JSON `error` with status 400, and unknown series or games return 404.
+Games are numbered from 1. Once a new game is created, earlier games cannot be changed. Actions must follow the configured order and team; out-of-order actions are rejected. Champion comparisons ignore case and surrounding whitespace. A champion cannot be picked or banned twice in the same game; picks in earlier games cannot be picked by either team in later games, but earlier bans do not carry over. Invalid requests return a JSON `error` with status 400, and unknown series or games return 404.
 
 The editing ID grants write access and should be kept private. There is no user authentication; use HTTPS and protect access to the server and storage file when deploying it.
 

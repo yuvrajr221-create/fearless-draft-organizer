@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { order } = require('./draft-config');
 const roles = ['Top', 'Jungle', 'Mid', 'Bot', 'Support'];
 
 class Series {
@@ -38,9 +39,23 @@ class Series {
 
   addGame() {
     if (this.games.length >= this.bestOf) throw new Error('series already has the maximum number of games');
-    const game = { number: this.games.length + 1, picks: [], bans: [] };
+    const game = { number: this.games.length + 1, picks: [], bans: [], winner: null, notes: '' };
     this.games.push(game);
     return game;
+  }
+
+  updateGame(gameNumber, changes) {
+    const game = this.games[gameNumber - 1];
+    if (!game || game.number !== gameNumber) throw new Error('game not found');
+    if (!changes || typeof changes !== 'object' || Array.isArray(changes) ||
+        !Object.keys(changes).length || Object.keys(changes).some((key) => !['winner', 'notes'].includes(key))) {
+      throw new Error('provide winner or notes');
+    }
+    if ('winner' in changes && changes.winner !== null && !this.teams.includes(changes.winner)) {
+      throw new Error('winner must be a team in the series or null');
+    }
+    if ('notes' in changes && typeof changes.notes !== 'string') throw new Error('notes must be a string');
+    Object.assign(game, changes);
   }
 
   addAction(gameNumber, type, team, champion) {
@@ -48,6 +63,9 @@ class Series {
     if (!game || game.number !== gameNumber) throw new Error('game not found');
     if (gameNumber !== this.games.length) throw new Error('only the current game can be changed');
     if (!this.teams.includes(team)) throw new Error('team must be a team in the series');
+    const turn = order[game.picks.length + game.bans.length];
+    if (!turn) throw new Error('draft is complete');
+    if (turn.type !== type || this.teams[turn.side] !== team) throw new Error('action is out of draft order');
     if (typeof champion !== 'string' || !champion.trim()) throw new Error('champion must be a non-empty string');
     champion = champion.trim();
     const key = champion.toLowerCase();
@@ -60,7 +78,31 @@ class Series {
     }
     const action = { team, champion };
     game[type].push(action);
+    game.redo = [];
     return action;
+  }
+
+  changeHistory(gameNumber, operation) {
+    const game = this.games[gameNumber - 1];
+    if (!game || game.number !== gameNumber) throw new Error('game not found');
+    if (gameNumber !== this.games.length) throw new Error('only the current game can be changed');
+    const count = game.picks.length + game.bans.length;
+    if (operation === 'undo') {
+      if (!count) throw new Error('nothing to undo');
+      const turn = order[count - 1];
+      if (!turn || game[turn.type].at(-1)?.team !== this.teams[turn.side]) {
+        throw new Error('draft history does not match the configured order');
+      }
+      const { type } = turn;
+      const action = game[type].pop();
+      (game.redo ||= []).push({ type, ...action });
+    } else {
+      if (!game.redo?.length) throw new Error('nothing to redo');
+      const redo = game.redo.slice();
+      const { type, team, champion } = redo.pop();
+      this.addAction(gameNumber, type, team, champion);
+      game.redo = redo;
+    }
   }
 }
 

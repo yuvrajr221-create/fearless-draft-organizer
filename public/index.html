@@ -24,11 +24,18 @@
       <button id="load-demo" class="secondary" type="button">Load demo series</button>
     </section>
     <div id="draft" hidden>
-      <div id="share" class="panel share"><label for="share-link">Read-only share link</label><input id="share-link" type="text" readonly></div>
+      <div id="share" class="panel share"><label for="share-link">Read-only share link</label><input id="share-link" type="text" readonly><button id="copy-share" class="secondary" type="button">Copy share link</button></div>
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
       <p id="view-label" class="hint" hidden>Read-only series view</p>
       <section class="board-section">
-        <div class="section-heading board-heading"><div><span class="step">02</span><h2>Draft board</h2><span class="live">● &nbsp; LIVE DRAFT</span></div><div class="game-controls"><span id="game-label"></span><button id="next-game" class="secondary" type="button">Next game →</button></div></div>
+        <div class="section-heading board-heading"><div><span class="step">02</span><h2>Draft board</h2><span class="live">● &nbsp; LIVE DRAFT</span></div><div class="game-controls"><span id="game-label"></span><button id="export-draft" class="secondary" type="button">Export draft as image</button><button id="next-game" class="secondary" type="button">Next game →</button></div></div>
+        <div class="turn-controls"><span id="turn-label" role="status">Loading draft configuration…</span><label><input id="timer-enabled" type="checkbox" checked> Turn timer</label><span id="turn-timer" aria-live="off"></span><div class="history-controls"><button id="undo" class="secondary" type="button" disabled>Undo</button><button id="redo" class="secondary" type="button" disabled>Redo</button></div></div>
         <div class="board" id="board"></div>
+      </section>
+      <section class="summary-section panel" aria-labelledby="results-title">
+        <div class="section-heading"><div><h2 id="results-title">Series results</h2></div></div>
+        <p id="series-score" class="series-score" aria-live="polite"></p>
+        <div id="game-results" class="game-results"></div>
       </section>
       <section class="summary-section panel" aria-labelledby="summary-title">
         <div class="section-heading"><div><h2 id="summary-title">Series summary</h2></div></div>

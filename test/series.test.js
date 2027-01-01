@@ -5,6 +5,23 @@ const os = require('node:os');
 const nodePath = require('node:path');
 const { createApp } = require('../src/app');
 
+test('draft actions must follow the configured turn order', async (t) => {
+  const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'draft-order-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const server = createApp({ storagePath: nodePath.join(dir, 'series.json') }).listen(0);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (path, body) => fetch(base + path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const draft = await (await post('/series', { teams: ['A', 'B'], bestOf: 1 })).json();
+  const path = `/series/${draft.id}/games/1`;
+  await post(`/series/${draft.id}/games`, {});
+  assert.equal((await post(`${path}/picks`, { team: 'A', champion: 'Ahri' })).status, 400);
+  assert.equal((await post(`${path}/bans`, { team: 'B', champion: 'Ahri' })).status, 400);
+  assert.equal((await post(`${path}/bans`, { team: 'A', champion: 'Ahri' })).status, 201);
+});
+
 test('series API records games and enforces Hard Fearless for both teams', async (t) => {
   const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'draft-api-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -27,17 +44,25 @@ test('series API records games and enforces Hard Fearless for both teams', async
   const path = `/series/${created.body.id}`;
   assert.equal((await request(`${path}/games/1/picks`, { team: 'A', champion: 'Ahri' })).status, 404);
   assert.equal((await request(`${path}/games`, {})).status, 201);
-  assert.equal((await request(`${path}/games/1/picks`, { team: 'A', champion: ' Ahri ' })).status, 201);
-  assert.equal((await request(`${path}/games/1/picks`, { team: 'B', champion: 'Garen' })).status, 201);
-  assert.equal((await request(`${path}/games/1/bans`, { team: 'B', champion: 'Lux' })).status, 201);
-  assert.equal((await request(`${path}/games/1/picks`, { team: 'B', champion: 'lux' })).status, 400);
-  assert.equal((await request(`${path}/games/1/picks`, { team: 'C', champion: 'Ashe' })).status, 400);
-  assert.equal((await request(`${path}/games/1/picks`, { team: 'A', champion: ' ' })).status, 400);
+  const config = await request('/draft-config');
+  assert.equal(config.body.timerSeconds, 30);
+  const expected = 'bans:A bans:B bans:A bans:B bans:A bans:B picks:A picks:B picks:B picks:A picks:A picks:B bans:B bans:A bans:B bans:A picks:B picks:A picks:A picks:B'.split(' ');
+  assert.deepEqual(config.body.order.map((turn) => `${turn.type}:${['A', 'B'][turn.side]}`), expected);
+  for (const [index, turn] of config.body.order.entries()) {
+    const team = ['A', 'B'][turn.side];
+    const champion = index === 6 ? ' Ahri ' : index === 7 ? 'Garen' : `Champion ${index}`;
+    assert.equal((await request(`${path}/games/1/${turn.type}`, { team: team === 'A' ? 'B' : 'A', champion })).status, 400);
+    assert.equal((await request(`${path}/games/1/${turn.type}`, { team, champion })).status, 201);
+  }
+  assert.equal((await request(`${path}/games/1/picks`, { team: 'A', champion: 'Ashe' })).status, 400);
   assert.equal((await request(`${path}/games`, {})).status, 201);
+  for (const [index, turn] of config.body.order.slice(0, 6).entries()) {
+    assert.equal((await request(`${path}/games/2/bans`, { team: ['A', 'B'][turn.side], champion: index === 0 ? 'Garen' : `Ban ${index}` })).status, 201);
+  }
+  assert.equal((await request(`${path}/games/2/picks`, { team: 'A', champion: 'AHRI' })).status, 400);
   assert.equal((await request(`${path}/games/2/picks`, { team: 'A', champion: 'garen' })).status, 400);
-  assert.equal((await request(`${path}/games/2/picks`, { team: 'B', champion: 'AHRI' })).status, 400);
+  assert.equal((await request(`${path}/games/2/picks`, { team: 'A', champion: 'ban 1' })).status, 400);
   assert.equal((await request(`${path}/games/2/picks`, { team: 'A', champion: 'Lux' })).status, 201);
-  assert.equal((await request(`${path}/games/2/bans`, { team: 'B', champion: 'Ahri' })).status, 201);
   assert.equal((await request(`${path}/games/1/picks`, { team: 'A', champion: 'Ashe' })).status, 400);
   assert.equal((await request(`${path}/games`, {})).status, 201);
   assert.equal((await request(`${path}/games/3/picks`, { team: 'B', champion: 'lux' })).status, 400);
@@ -45,7 +70,7 @@ test('series API records games and enforces Hard Fearless for both teams', async
   const result = await request(path);
   assert.equal(result.body.games.length, 3);
   assert.deepEqual(result.body.games[0].picks[0], { team: 'A', champion: 'Ahri' });
-  assert.deepEqual(result.body.games[1].bans, [{ team: 'B', champion: 'Ahri' }]);
+  assert.deepEqual(result.body.games[1].bans[0], { team: 'A', champion: 'Garen' });
 });
 
 test('malformed JSON receives a JSON error', async (t) => {
@@ -80,7 +105,7 @@ test('demo creates a persisted, shareable best-of-five with valid fearless draft
       assert.ok(pool.filter((champion) => !used.has(champion.toLowerCase())).length <= 2);
     }
   }
-  assert.deepEqual(demo.games.map((game) => game.picks.length), [10, 10, 2]);
+  assert.deepEqual(demo.games.map((game) => game.picks.length), [10, 10, 0]);
   assert.deepEqual(demo.games.map((game) => game.bans.length), [10, 10, 2]);
   const reopened = createApp({ storagePath: file }).listen(0);
   t.after(() => new Promise((resolve) => reopened.close(resolve)));

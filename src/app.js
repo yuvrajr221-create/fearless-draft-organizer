@@ -3,6 +3,7 @@ const path = require('node:path');
 const Series = require('./series');
 const champions = require('./champions');
 const SeriesStore = require('./series-store');
+const draftConfig = require('./draft-config');
 
 function createApp({ storagePath = process.env.SERIES_FILE || path.join(__dirname, '../series-data.json') } = {}) {
 const app = express();
@@ -13,6 +14,7 @@ app.use(express.static(path.join(__dirname, '../public')));
 app.get('/view/:id', (req, res) => res.sendFile(path.join(__dirname, '../public/index.html')));
 
 app.get('/champions', (req, res) => res.json(champions.get()));
+app.get('/draft-config', (req, res) => res.json(draftConfig));
 app.get('/shared/:token', (req, res) => {
   const draft = series.getShared(req.params.token);
   if (!draft) return res.status(404).json({ error: 'series not found' });
@@ -28,8 +30,10 @@ app.post('/demo', (req, res) => {
   ];
   for (const game of games) {
     const { number } = draft.addGame();
-    for (const type of ['bans', 'picks']) {
-      game[type].forEach((names, side) => names.forEach((name) => draft.addAction(number, type, draft.teams[side], name)));
+    for (const { type, side, slot } of draftConfig.order) {
+      const name = game[type][side][slot - 1];
+      if (!name) break;
+      draft.addAction(number, type, draft.teams[side], name);
     }
   }
   const pools = [
@@ -81,6 +85,20 @@ app.post('/series/:id/games', (req, res) => {
   res.status(201).json(game);
 });
 
+app.patch('/series/:id/games/:number', (req, res) => {
+  const number = Number(req.params.number);
+  if (!Number.isSafeInteger(number) || number < 1 || !req.series.games[number - 1]) {
+    return res.status(404).json({ error: 'game not found' });
+  }
+  try {
+    req.series.updateGame(number, req.body);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  series.save(req.series);
+  res.json(req.series);
+});
+
 app.post('/series/:id/games/:number/:type(picks|bans)', (req, res) => {
   const number = Number(req.params.number);
   if (!Number.isSafeInteger(number) || number < 1 || !req.series.games[number - 1]) {
@@ -94,6 +112,20 @@ app.post('/series/:id/games/:number/:type(picks|bans)', (req, res) => {
   }
   series.save(req.series);
   res.status(201).json(action);
+});
+
+app.post('/series/:id/games/:number/:operation(undo|redo)', (req, res) => {
+  const number = Number(req.params.number);
+  if (!Number.isSafeInteger(number) || number < 1 || !req.series.games[number - 1]) {
+    return res.status(404).json({ error: 'game not found' });
+  }
+  try {
+    req.series.changeHistory(number, req.params.operation);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  series.save(req.series);
+  res.json(req.series);
 });
 
 app.use((error, req, res, next) => {
