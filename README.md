@@ -1,9 +1,25 @@
-Live demo: https://fearless-draft-organizer.onrender.com
-
 # fearless-draft-organizer
 Built for the Cloud9 x JetBrains Sky's The Limit Hackathon 2026, Category 2 (LoL) Macro Scouting & Draft Management System.
 
+## Try it now
+
+Open the [live demo](https://fearless-draft-organizer.onrender.com). The first load can take 30 to 60 seconds because the free host sleeps when idle. For the quickest demo, press **Load demo series (Cloud9 vs Team Liquid)**.
+
 Hard Fearless draft organizer for League of Legends coaches (Cloud9 x JetBrains Hackathon)
+
+## Who it's for
+
+Coaches and analysts preparing for Hard Fearless League of Legends series need to track locked champions and each team's remaining options across a best-of-5. This is easy to get wrong and is often done by hand or in spreadsheets.
+
+The organizer provides:
+
+- Automatic Hard Fearless locks.
+- Team champion pools with low-pool warnings.
+- An estimate of how many more games each pool can last.
+- Enforced draft order with a turn timer.
+- Undo and redo.
+- Results and notes.
+- Image export and a read-only share link.
 
 ## Hard Fearless rule
 
@@ -35,7 +51,16 @@ On startup the server loads the latest champion list and icon URLs from Riot's D
 
 ## Built with JetBrains Junie
 
-This app was built using the Junie CLI agent. Junie built the Hard Fearless series API, draft board UI, Data Dragon champion loading, team champion pools with low-pool warnings, persistence and share links, the mobile bottom-sheet picker, and the test suite.
+This app was built from an Android phone using Chrome, with the Junie CLI running in a GitHub Codespace because it does not run on the phone's 32-bit ARM. The workflow was to write a focused prompt, let Junie edit the code and run the tests, review the result in the browser on the phone, push to GitHub, and deploy on Render.
+
+Junie built the Hard Fearless series API, draft board UI, Data Dragon champion loading, team champion pools with low-pool warnings, persistence and share links, the mobile bottom-sheet picker, and the test suite.
+
+### What needed human judgment
+
+- Choosing the product scope.
+- Checking the draft order against the rules.
+- Testing on a real phone.
+- Catching small issues such as demo data and wording.
 
 ## Deploy
 
@@ -43,7 +68,11 @@ With Node.js 18 or later, build with `npm install` and start with `npm start`. T
 
 For persistent storage, use a writable, persistent directory and set `SERIES_FILE` to a file within it if needed. A missing data file starts an empty store and is created when a series is saved.
 
-On free hosting, the local data file and share links may be lost when the server restarts. Use **Load demo series** for demos.
+## Known limitations
+
+- The free host sleeps after 15 minutes idle, so the next request can experience a cold start.
+- Saved series and share links can be lost when the free host restarts. Use **Load demo series** for demos.
+- There is no user login, so keep the editing link private.
 
 ## Screenshots
 
