@@ -100,3 +100,34 @@ test('game results and notes persist, can be corrected, and are shared', async (
   assert.equal(restored.games[0].notes, 'First\nnotes');
   assert.equal((await request(restarted + `/series/${draft.shareToken}/games/1`, 'PATCH', { winner: 'A' })).status, 404);
 });
+
+test('demo results and notes are returned and persist after reopening', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-demo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'series.json');
+  const servers = [];
+  t.after(async () => { for (const server of servers) await new Promise((resolve) => server.close(resolve)); });
+  const start = () => {
+    const server = createApp({ storagePath: file }).listen(0);
+    servers.push(server);
+    return `http://127.0.0.1:${server.address().port}`;
+  };
+  const response = await fetch(start() + '/demo', { method: 'POST' });
+  assert.equal(response.status, 201);
+  const demo = await response.json();
+  assert.deepEqual(demo.teams, ['Cloud9', 'Team Liquid']);
+  assert.equal(demo.games.length, 3);
+  assert.equal(demo.games[0].winner, 'Cloud9');
+  assert.equal(demo.games[1].winner, 'Team Liquid');
+  for (const game of demo.games.slice(0, 2)) {
+    assert.equal(typeof game.notes, 'string');
+    assert.ok(game.notes.trim().length > 0);
+  }
+  assert.equal(demo.games[2].winner, null);
+  assert.equal(demo.games[2].notes, '');
+  const restarted = start();
+  const restored = await (await fetch(restarted + `/series/${demo.id}`)).json();
+  assert.deepEqual(restored.games, demo.games);
+  const shared = await (await fetch(restarted + `/shared/${demo.shareToken}`)).json();
+  assert.deepEqual(shared.games, demo.games);
+});

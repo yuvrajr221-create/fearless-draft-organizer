@@ -36,6 +36,8 @@ app.post('/demo', (req, res) => {
       draft.addAction(number, type, draft.teams[side], name);
     }
   }
+  draft.updateGame(1, { winner: 'Cloud9', notes: 'Cloud9 takes the opening game.' });
+  draft.updateGame(2, { winner: 'Team Liquid', notes: 'Team Liquid levels the series.' });
   const pools = [
     { Top: ['Aatrox', 'Gnar', 'Rumble', 'Jax'], Jungle: ['Sejuani', 'Jarvan IV', 'Vi', 'Lee Sin'], Mid: ['Ahri', 'Syndra', 'Azir', 'Viktor'], Bot: ['Jinx', "Kai'Sa", 'Varus', 'Ezreal'], Support: ['Thresh', 'Nautilus', 'Leona', 'Lulu'] },
     { Top: ['Renekton', 'Ornn', 'Poppy', 'K\'Sante'], Jungle: ['Vi', 'Maokai', 'Sejuani', 'Viego'], Mid: ['Orianna', 'Azir', 'Ahri', 'Taliyah'], Bot: ['Xayah', 'Varus', 'Jinx', 'Aphelios'], Support: ['Rakan', 'Leona', 'Thresh', 'Braum'] },

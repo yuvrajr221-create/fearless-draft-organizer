@@ -216,9 +216,12 @@ if (typeof document !== 'undefined') {
     });
   }
 
+  let summarySeries = null;
   function renderSummary() {
     const summary = seriesSummary(series);
     const container = $('#summary');
+    const expanded = summarySeries === series.id ? Array.from(container.children, (card) => card.children[1]?.open || false) : [];
+    summarySeries = series.id;
     container.replaceChildren();
     summary.teams.forEach((team, index) => {
       const card = document.createElement('article');
@@ -227,7 +230,12 @@ if (typeof document !== 'undefined') {
       title.textContent = team.name;
       const locked = document.createElement('p');
       locked.textContent = `Locked picks: ${team.locked.length ? team.locked.join(', ') : 'None'}`;
-      card.append(title, locked);
+      const details = document.createElement('details');
+      details.open = expanded[index] || false;
+      const toggle = document.createElement('summary');
+      toggle.textContent = 'Role pools';
+      details.append(toggle, locked);
+      card.append(title, details);
       ROLES.forEach((role) => {
         const options = team.available[role];
         const row = document.createElement('div');
@@ -235,26 +243,25 @@ if (typeof document !== 'undefined') {
         const heading = document.createElement('strong');
         heading.textContent = `${role} · ${options.length} available`;
         row.append(heading);
-        if (lowOptions(options)) {
+        const games = options.length;
+        const runsOut = team.configured[role] && games < summary.remainingGames;
+        if (lowOptions(options) || runsOut) {
           const warning = document.createElement('span');
           warning.className = 'role-warning';
-          warning.textContent = '⚠ Low pool: 2 or fewer remain';
+          warning.textContent = runsOut ? '⚠ Pool may run out' : '⚠ Low pool';
           row.append(warning);
         }
         if (team.configured[role]) {
-          const estimate = document.createElement('p');
-          const games = options.length;
+          const estimate = document.createElement('span');
+          estimate.className = 'pool-estimate';
           estimate.textContent = `Pool lasts about ${games} more games (${summary.remainingGames} unstarted games in series)`;
-          if (games < summary.remainingGames) {
-            estimate.className = 'role-warning';
-            estimate.textContent += ' ⚠ Pool may run out';
-          }
           row.append(estimate);
         }
-        const names = document.createElement('p');
+        const names = document.createElement('span');
+        names.className = 'pool-names';
         names.textContent = options.length ? options.join(', ') : 'None';
         row.append(names);
-        card.append(row);
+        details.append(row);
       });
       container.append(card);
     });

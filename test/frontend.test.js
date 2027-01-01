@@ -277,13 +277,23 @@ test('shared view never loads or changes the stored editing id', async () => {
 
 test('demo button loads and remembers a new editable series', async () => {
   const storage = new Map();
-  const demo = { ...sharedSeries, bestOf: 5, id: 'demo-id', shareToken: 'demo-token' };
+  const demo = { ...sharedSeries, teams: ['Cloud9', 'Team Liquid'], bestOf: 5, id: 'demo-id', shareToken: 'demo-token', games: [
+    { number: 1, picks: [], bans: [], winner: 'Cloud9', notes: 'Cloud9 takes the opening game.' },
+    { number: 2, picks: [], bans: [], winner: 'Team Liquid', notes: 'Team Liquid levels the series.' },
+    { number: 3, picks: [], bans: [], winner: null, notes: '' },
+  ] };
   const { elements, requests } = browser('/', (url) => ({ data: url === '/champions' ? [] : demo }), storage);
   await elements.get('#load-demo').listeners.click();
   assert.equal(requests.find(({ url }) => url === '/demo').options.method, 'POST');
   assert.equal(storage.get('editingSeriesId'), 'demo-id');
   assert.equal(elements.get('#draft').hidden, false);
   assert.equal(elements.get('#share-link').value, 'https://example.test/view/demo-token');
+  assert.equal(elements.get('#series-score').textContent, 'Cloud9 1 – Team Liquid 1');
+  const cards = elements.get('#game-results').children;
+  assert.equal(cards[0].children[1].children[0].children[0].value, 'Cloud9');
+  assert.equal(cards[0].children[1].children[1].children[0].value, demo.games[0].notes);
+  assert.equal(cards[1].children[1].children[0].children[0].value, 'Team Liquid');
+  assert.equal(cards[1].children[1].children[1].children[0].value, demo.games[1].notes);
 });
 
 test('summary estimates configured pools and warns only below unstarted games', async () => {
@@ -297,19 +307,23 @@ test('summary estimates configured pools and warns only below unstarted games', 
   const { elements } = browser('/view/token', (url) => ({ data: url === '/champions' ? [] : draft }));
   await settle();
   const cards = elements.get('#summary').children;
-  const row = (team, role) => cards[team].children[role + 2];
-  assert.equal(row(0, 0).children[2].textContent, 'Pool lasts about 2 more games (3 unstarted games in series) ⚠ Pool may run out');
-  assert.equal(row(0, 1).children[2].textContent, 'Pool lasts about 0 more games (3 unstarted games in series) ⚠ Pool may run out');
-  assert.equal(row(0, 2).children[2].textContent, 'Pool lasts about 2 more games (3 unstarted games in series) ⚠ Pool may run out');
-  assert.equal(row(1, 0).children[2].className, 'role-warning');
+  assert.equal(cards[0].children[1].open, false);
+  assert.equal(cards[1].children[1].open, false);
+  const row = (team, role) => cards[team].children[1].children[role + 2];
+  assert.equal(row(0, 0).children[2].textContent, 'Pool lasts about 2 more games (3 unstarted games in series)');
+  assert.equal(row(0, 1).children[2].textContent, 'Pool lasts about 0 more games (3 unstarted games in series)');
+  assert.equal(row(0, 2).children[2].textContent, 'Pool lasts about 2 more games (3 unstarted games in series)');
+  assert.equal(row(1, 0).children.filter((child) => child.className === 'role-warning').length, 1);
+  assert.equal(row(1, 0).children[1].textContent, '⚠ Pool may run out');
   assert.equal(row(1, 1).children.some((child) => child.textContent.startsWith('Pool lasts')), false);
 
   const enough = { ...draft, bestOf: 4 };
   const view = browser('/view/token', (url) => ({ data: url === '/champions' ? [] : enough }));
   await settle();
-  const estimate = view.elements.get('#summary').children[0].children[2].children[2];
+  const top = view.elements.get('#summary').children[0].children[1].children[2];
+  const estimate = top.children[2];
   assert.equal(estimate.textContent, 'Pool lasts about 2 more games (2 unstarted games in series)');
-  assert.notEqual(estimate.className, 'role-warning');
+  assert.equal(top.children[1].textContent, '⚠ Low pool');
 });
 
 test('pool editor saves selected champions for the chosen team and role', async () => {
@@ -321,6 +335,7 @@ test('pool editor saves selected champions for the chosen team and role', async 
   });
   await settle();
   await elements.get('#series-form').listeners.submit({ preventDefault() {}, currentTarget: {} });
+  elements.get('#summary').children[0].children[1].open = true;
   const checkbox = elements.get('#pool-options').children[0].children[0];
   checkbox.checked = true;
   await checkbox.listeners.change();
@@ -328,6 +343,12 @@ test('pool editor saves selected champions for the chosen team and role', async 
   assert.equal(saved.url, '/series/id/pools');
   assert.deepEqual(JSON.parse(saved.options.body), { team: 'Blue', role: 'Top', champions: ['Ahri'] });
   assert.equal(elements.get('#pool-options').children[0].children[0].checked, true);
+  assert.equal(elements.get('#summary').children[0].children[1].open, true);
+});
+
+test('team champion pool editor is collapsed by default', () => {
+  const html = require('node:fs').readFileSync(require.resolve('../public/index.html'), 'utf8');
+  assert.match(html, /id="pool-editor"[^>]*>\s*<details>\s*<summary>/);
 });
 
 test('mobile picker orders availability, filters, and closes from controls or backdrop', async () => {
