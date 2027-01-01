@@ -313,6 +313,7 @@ test('summary estimates configured pools and warns only below unstarted games', 
   assert.equal(row(0, 0).children[2].textContent, 'Pool lasts about 2 more games (3 unstarted games in series)');
   assert.equal(row(0, 1).children[2].textContent, 'Pool lasts about 0 more games (3 unstarted games in series)');
   assert.equal(row(0, 2).children[2].textContent, 'Pool lasts about 2 more games (3 unstarted games in series)');
+  assert.equal(row(1, 0).children[2].textContent, 'Pool lasts about 1 more game (3 unstarted games in series)');
   assert.equal(row(1, 0).children.filter((child) => child.className === 'role-warning').length, 1);
   assert.equal(row(1, 0).children[1].textContent, '⚠ Pool may run out');
   assert.equal(row(1, 1).children.some((child) => child.textContent.startsWith('Pool lasts')), false);

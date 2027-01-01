@@ -1,3 +1,5 @@
+Live demo: https://fearless-draft-organizer.onrender.com
+
 # fearless-draft-organizer
 Built for the Cloud9 x JetBrains Sky's The Limit Hackathon 2026, Category 2 (LoL) Macro Scouting & Draft Management System.
 
@@ -60,6 +62,14 @@ On free hosting, the local data file and share links may be lost when the server
 **Champion picker** — Search and select champions for the draft.
 
 ![Champion picker](docs/champion-picker.jpg)
+
+**Series results** — Game results, series score and notes.
+
+![Series results](docs/series-results.jpg)
+
+**Series summary** — Pool health and how many games each team's pool can last.
+
+![Series summary](docs/series-summary.jpg)
 
 ## JSON API
 

@@ -254,7 +254,7 @@ if (typeof document !== 'undefined') {
         if (team.configured[role]) {
           const estimate = document.createElement('span');
           estimate.className = 'pool-estimate';
-          estimate.textContent = `Pool lasts about ${games} more games (${summary.remainingGames} unstarted games in series)`;
+          estimate.textContent = `Pool lasts about ${games} more game${games === 1 ? '' : 's'} (${summary.remainingGames} unstarted games in series)`;
           row.append(estimate);
         }
         const names = document.createElement('span');
