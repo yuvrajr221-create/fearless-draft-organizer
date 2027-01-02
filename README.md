@@ -7,6 +7,10 @@ Open the [live demo](https://fearless-draft-organizer.onrender.com). The first l
 
 Hard Fearless draft organizer for League of Legends coaches (Cloud9 x JetBrains Hackathon)
 
+## Demo video
+
+[Watch the walkthrough](https://www.youtube.com/watch?v=uJrD9T4uU7w) of the draft board, Hard Fearless locks, undo, pool estimates, results and sharing.
+
 ## Who it's for
 
 Coaches and analysts preparing for Hard Fearless League of Legends series need to track locked champions and each team's remaining options across a best-of-5. This is easy to get wrong and is often done by hand or in spreadsheets.
